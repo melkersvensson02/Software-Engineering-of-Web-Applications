@@ -1,0 +1,303 @@
+# 🎓 Web Development Guide (Lab 1)
+Welcome to the first EPAW lab session. This guide will help you understand how the work environment works, how to build your first backend with Java Servlets, how to connect it to an SQLite database, and how to collaborate with your team using Git.
+
+---
+
+## 🛠️ 1. Prerequisites
+Before you start, make sure you have the following software installed:
+
+- **Visual Studio Code**: Our official editor.
+- **Java 21 (JDK)**: This is the version we use to compile the project (you can download the OpenJDK version).
+- **Maven**: The tool that manages libraries and starts the server.
+- **VS Code Extensions**: Search for and install the **"Extension Pack for Java"** by Microsoft. This will enable code autocomplete, debugging, and Maven support.
+
+> [!TIP]
+> To check everything is working, open a terminal and type `java -version` and `mvn -version`. You should see version 21 and the Maven version respectively.
+
+---
+
+## 📂 2. Project Structure
+Knowing where everything goes is essential for keeping your code clean and organised. The project follows the **Maven** standard:
+
+- **`src/main/java/`**: This is where you write all your **Java** code.
+  - `epaw.lab1/`: Main package.
+  - `util/DBManager.java`: Helper class for connecting to the database.
+- **`src/main/webapp/`**: **Static** files go here (HTML, CSS, images).
+  - *Tip*: Everything in this folder is directly accessible from the browser (e.g. `localhost:8080/index.html`).
+- **`pom.xml`**: The **Maven** configuration file.
+
+### What is Maven and pom.xml?
+**Maven** is the tool that manages your project's entire lifecycle. Think of the `pom.xml` (Project Object Model) file as your program's **"recipe book"**:
+
+1.  **Identity**: Defines who you are (`groupId`, `artifactId`, `version`).
+2.  **Dependencies**: Instead of downloading `.jar` files manually and copying them to folders, you simply tell Maven: "I need SQLite library version X". Maven will download it from the internet and set it up automatically.
+3.  **Plugins**: Extra features. For example, the **Jetty** plugin we use allows a full web server to start with a single command (`mvn jetty:run`).
+
+- **`lab1.db`**: The **SQLite** database file. Don't edit it manually — your code will handle it!
+- **`DB.txt`**: Contains SQL statements to create the initial tables if the database doesn't exist.
+- **`.vscode/`**: Editor-specific configuration, including code **Snippets**.
+
+---
+
+## ⚡ 3. Work Environment & Advantages
+This template is designed to be agile and avoid wasting time restarting the server.
+
+### Why do we use Jetty?
+**Jetty** is a Servlet Container (like Tomcat) but much **lighter and faster**. Its benefits for our course:
+- **Full Maven integration**: No extra installation needed; the server is already included in the project.
+- **Hot-Reloading**: When you save a change to a Servlet (`Ctrl + S`), Jetty will detect it and recompile in seconds. No need to stop and restart `mvn jetty:run` every time!
+- **Low resource usage**: Ideal for laptops or virtual machines.
+
+> [!TIP]
+> If the server doesn't pick up a change, check the terminal for any syntax errors that may have prevented compilation.
+
+### VS Code Snippets
+We've set up shortcuts so you don't have to write repetitive structures. Try it:
+1. Create an `.html` file.
+2. Type `html5` and press `Tab`. The full skeleton will be generated instantly.
+3. The same works for Servlets if you type `servlet`.
+
+### "Run on Server" Feature (Quick Browser Launch)
+When editing an HTML, JSP, or Servlet (Java) file, you can have your browser open automatically to the correct address without typing the URL manually — just like in Eclipse!
+
+Just press: 👉 **`Ctrl + Shift + B`** *(or go to Terminal > Run Task and choose "Open in Browser")*.
+
+An internal script will detect the correct path (even with a `@WebServlet` annotation) and open your browser. It saves a lot of hassle when testing changes.
+
+---
+
+## ☕ 4. Java Servlets (The Backend)
+A Servlet is a Java class that receives requests from the browser and returns a response (usually HTML).
+
+### How to create a Servlet
+All your servlets must:
+1. Extend the `HttpServlet` class.
+2. Have the `@WebServlet("/route")` annotation above the class.
+3. Implement the `doGet` method (to receive data) or `doPost` (to submit forms).
+
+Basic Servlet example:
+```java
+@WebServlet("/hello")
+public class HelloServlet extends HttpServlet {
+    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        response.setContentType("text/html");
+        response.getWriter().println("<h1>Hello from the Servlet!</h1>");
+    }
+}
+```
+
+> [!IMPORTANT]
+> In this lab, we generate HTML directly from the Servlet using `response.getWriter().println()`.
+
+---
+
+## 💾 5. Databases (SQLite)
+To connect to the database without hassle, we use the `DBManager.java` class.
+
+### Advantages of SQLite
+Unlike MySQL or Oracle, **SQLite** is not a database server — it is a **file-based database**:
+- **Zero Configuration**: No external server to install or configure. Everything you need is inside the `lab1.db` file.
+- **Portability**: If you change computers, just carry your project folder and your database comes with you.
+- **Transactional**: Despite its simplicity, it meets professional standards (ACID), making it perfect for learning SQL.
+
+### 🔍 How to View and Edit Data (Easy)
+Although you can edit the database through Java code, sometimes you'll want to view tables directly or quickly add test data. For this we use the **Database Client** extension:
+
+1.  Find the **Database Client** icon in the VS Code sidebar (a square with 4 dots).
+2.  Click **"New Connection" (+)** and choose **SQLite**.
+3.  Under **File**, select the `lab1.db` file from your project.
+4.  Once connected, **double-click** any table to see its contents in a grid (like Excel).
+5.  You can add new rows directly from the grid by clicking the **"+" (Insert)** button.
+
+> [!TIP]
+> If the extension says SQLite is not installed on your system:
+> - **Linux**: Run `sudo apt install sqlite3`.
+> - **macOS**: Usually pre-installed, but you can run `brew install sqlite`.
+> - **Windows**: Download "sqlite-tools" from the official site [sqlite.org](https://www.sqlite.org/download.html) and add it to the PATH, or simply reinstall the extension.
+
+### How is it initialised?
+When your code calls `new DBManager()`, the class looks for the `lab1.db` file. If it doesn't exist, it creates it and runs the instructions in `DB.txt`. You can add your own tables there!
+
+### Example query (SELECT)
+Use a `PreparedStatement` to avoid SQL injection attacks:
+```java
+try (DBManager db = new DBManager()) {
+    String query = "SELECT name, description FROM users WHERE id = ?";
+    PreparedStatement stmt = db.prepareStatement(query);
+    stmt.setInt(1, 1); // Set the value of the first '?'
+    
+    ResultSet rs = stmt.executeQuery();
+    while (rs.next()) {
+        String name = rs.getString("name");
+        String desc = rs.getString("description");
+        out.println("<p>User: " + name + " (" + desc + ")</p>");
+    }
+} catch (Exception e) {
+    e.printStackTrace();
+}
+```
+
+### Example insertion (INSERT)
+```java
+try (DBManager db = new DBManager()) {
+    String sql = "INSERT INTO users (name, description) VALUES (?, ?)";
+    PreparedStatement stmt = db.prepareStatement(sql);
+    stmt.setString(1, "John");
+    stmt.setString(2, "3rd year student");
+    stmt.executeUpdate(); // Applies the change to the database
+}
+```
+
+---
+
+## 🌐 6. HTML5 and Integration
+To let the user interact with your Servlet, you can use **forms**:
+
+```html
+<form action="/your-servlet" method="POST">
+    <input type="text" name="username" placeholder="Username">
+    <button type="submit">Submit</button>
+</form>
+```
+
+In the Servlet, read the username like this:
+```java
+String username = request.getParameter("username");
+```
+
+---
+
+## 🐙 7. Git and GitHub (Beginner's Guide)
+If this is your first time using Git, think of it as a **"time machine"** for your code that also lets two or more people work on the same project without overwriting each other's work.
+
+### Basic Concepts
+- **Repository (Repo)**: Your project folder under Git control.
+- **Local vs Remote**: Your computer (**Local**) vs the GitHub server (**Remote**).
+- **Commit**: A "snapshot" of the current state of your code with an explanatory message.
+- **Branch**: A separate line of work. The main branch is called `main`.
+
+### 1. Create Your Account and Repository
+
+> [!IMPORTANT]
+> **All** group members must have their own GitHub account, but **only one** member needs to create the project repository.
+
+1.  **Create an account**: All group members should register at [github.com](https://github.com/).
+2.  **Create the Repository (One member only)**:
+    - Click the **"+"** button (top right) and choose **"New repository"**.
+    - Give it a name (e.g. `GroupX-Lab1`).
+    - **IMPORTANT**: Do not tick any "README" or ".gitignore" boxes.
+3.  **Invite your team**:
+    - The member who created the repo goes to **Settings > Collaborators** and adds the rest of the team's emails.
+4.  **Link the project**:
+    ```bash
+    git remote add origin https://github.com/your-username/your-repo.git
+    git branch -M main
+    git push -u origin main
+    ```
+
+### 2. The Rest of the Team (Cloning)
+If a teammate has already created the repository and invited you, you don't need to do the steps above. Simply:
+1.  Go to the repository URL on GitHub.
+2.  Copy the **"Code"** link.
+3.  Open a terminal on your computer and run:
+    ```bash
+    git clone REPOSITORY_URL
+    ```
+    *You'll have the whole project ready to go!*
+
+### 3. Initial Setup (First time only)
+If you've never used Git on this computer, identify yourself so your teammates know who made each change:
+```bash
+git config --global user.name "Your Name"
+git config --global user.email "your-email@student.upf.edu"
+```
+
+### 4. Team Workflow
+Never work directly on the `main` branch. Think of `main` as the sacred code that always works.
+
+#### Step A: Create your own section (Branch)
+Before starting a new feature, create a branch:
+```bash
+git checkout -b feature-function-name
+```
+
+#### Step B: Save your work (Commit)
+When you've made some changes, save them. First check what you've touched:
+```bash
+git status
+git add .
+git commit -m "Description of what I did (e.g. Created users table)"
+```
+
+#### Step C: Share with the team (Push)
+For your teammates to see your branch on GitHub:
+```bash
+git push origin feature-function-name
+```
+
+### 5. Merging Work (Pull Request)
+Once you've pushed your branch:
+1. Go to your repository page on GitHub.
+2. You'll see a yellow **"Compare & pull request"** button. Click it.
+3. This lets your teammates review the code. If everything looks good, someone clicks **"Merge"** and your code moves to the `main` branch.
+
+### 6. Staying Up to Date (Pull)
+While you were working, a teammate may have pushed changes to `main`. To download them:
+```bash
+git checkout main
+git pull origin main
+```
+
+---
+
+## ⚠️ 8. Help! I Have a Conflict
+A conflict happens when you and a teammate have edited **the same line** of the same file. Git doesn't know which version you prefer and will show it to you like this inside the file:
+
+```
+<<<<<<< HEAD
+My code (what I'm working on now)
+=======
+My teammate's code (what was already on GitHub)
+>>>>>>> main
+```
+
+**How to resolve it:**
+1. Open the file in **VS Code**.
+2. You'll see buttons above the conflict: "Accept Current Change", "Accept Incoming Change", etc.
+3. Choose the one you want (or edit the text to combine both).
+4. **IMPORTANT**: When done, run `git add .` and `git commit` to confirm you've resolved the conflict.
+
+---
+
+## 🎯 9. Final Goal of the Lab
+The goal of this lab is to be able to create an application that not only reads data, but also allows the user to interact. The full flow you need to achieve:
+
+1.  **List**: Display the users table fetched from SQLite (already done in the template).
+2.  **Interact**: Add an HTML form at the bottom of the page to create new users (add this to the Servlet's `doGet` method).
+3.  **Process**: Receive the data in `doPost`, save it to the database, and redirect correctly.
+4.  **Style**: Use basic CSS to improve the look of the table and form.
+
+---
+
+## ❓ 10. Common Problems (FAQ)
+
+### "Port 8080 is already in use"
+If you get a port conflict error when running `mvn jetty:run`, you may have another server session open.
+- **Solution**: Find the terminal running the server and press `Ctrl + C`. If you can't find it, restart your environment or close any Java processes running on your system.
+
+### "I changed the code but I don't see the change in the browser"
+Sometimes Hot-Reload can fail if there are serious syntax errors.
+- **Solution**: Check the terminal messages. If you see red lines (compilation errors), fix them in VS Code and save again. Once you see `Scanning for changes...` followed by `Re-started Jetty`, you can refresh the browser.
+
+### "Error 404: Page not found"
+This means the URL you entered in the browser doesn't match any `@WebServlet`.
+- **Solution**: Check that `@WebServlet("/your-route")` has the same route as in the browser (`http://localhost:8080/your-route`). Remember that Java Servlet routes are **case-sensitive**.
+
+### "GitHub won't let me push (Rejected)"
+This happens when a teammate has pushed changes to GitHub that you don't have locally.
+- **Solution**: First run `git pull origin main` to download your teammates' work, fix any conflicts if there are any, and then you can push.
+
+---
+
+## 🚀 Conclusion
+This template is your playground. Experiment, read the terminal errors, and most of all — have fun building your first web application!
